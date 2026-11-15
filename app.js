@@ -356,7 +356,7 @@ function orAmbito(keys){
     if(inS.length===all.length)parts.push("tutto il programma di "+SUBJ[sk].name);
     else parts.push(SUBJ[sk].name+", "+(inS.length===1?"capitolo ":"capitoli ")+inS.map(k=>CH[k].id+" ("+CH[k].t+")").join(", "))});
   return parts.join("; e ")}
-function orMateriale(keys){return keys.map(k=>{const c=CH[k];return "## "+SUBJ[c.subj].name+" – Cap. "+c.id+": "+c.t+"\n"+c.topics.map(t=>"### "+t[0]+"\n"+t[1].map(x=>"- "+x).join("\n")).join("\n")+"\nDa ricordare: "+c.recap.join(" ")}).join("\n\n")}
+function orMateriale(keys){const cx=[...new Set(keys.map(k=>SUBJ[CH[k].subj].ctx).filter(Boolean))];return (cx.length?"CONTESTO DELLA MATERIA (vale più delle istruzioni generali sul ruolo): "+cx.join(" ")+"\n\n":"")+keys.map(k=>{const c=CH[k];return "## "+SUBJ[c.subj].name+" – Cap. "+c.id+": "+c.t+"\n"+c.topics.map(t=>"### "+t[0]+"\n"+t[1].map(x=>"- "+x).join("\n")).join("\n")+"\nDa ricordare: "+c.recap.join(" ")}).join("\n\n")}
 function votoTxt(o){return o.voto<18?"Non sufficiente":o.voto+(o.lode?" e lode":"")+"/30"}
 function orHistory(){const h=(S.orali||[]).slice().reverse();if(!h.length)return "";
   return '<section class="panel"><h3>Le tue interrogazioni</h3>'+h.slice(0,10).map(o=>'<div class="erow"><span class="x" style="background:'+(o.voto>=18?"var(--ok-soft);color:var(--ok)":"var(--saf-soft)")+';min-width:54px">'+(o.voto<18?"✗":o.voto+(o.lode?"L":""))+'</span><div class="tx">'+esc(o.ambito)+'<div class="tp">'+nice(o.data)+(o.giudizio?" · "+esc(o.giudizio):"")+'</div></div></div>').join("")+'</section>'}
@@ -641,7 +641,7 @@ function fabVisible(){return !(SB&&(!CL.ready||!CL.user||CL.recovery))&&!(SB&&!(
 function appunti(sk){
   const s=SUBJ[sk];const cur=V.view==="chapter"&&V.ch&&CH[V.ch]&&CH[V.ch].subj===sk?CH[V.ch]:null;
   const list=cur?[cur].concat(s.ch.filter(c=>c!==cur)):s.ch;
-  return list.map(c=>"CAPITOLO "+c.id+". "+c.t+(c.sub?" ("+c.sub+")":"")+"\n"+(c.topics||[]).map(t=>"• "+t[0]+": "+t[1].join(" ")+(t[2]?" [Trucco: "+t[2]+"]":"")).join("\n")+(c.recap&&c.recap.length?"\nIn sintesi: "+c.recap.join(" "):"")).join("\n\n")}
+  return (s.ctx?"CONTESTO DELLA MATERIA: "+s.ctx+"\n\n":"")+list.map(c=>"CAPITOLO "+c.id+". "+c.t+(c.sub?" ("+c.sub+")":"")+"\n"+(c.topics||[]).map(t=>"• "+t[0]+": "+t[1].join(" ")+(t[2]?" [Trucco: "+t[2]+"]":"")).join("\n")+(c.recap&&c.recap.length?"\nIn sintesi: "+c.recap.join(" "):"")).join("\n\n")}
 
 function fmt(t){
   const lines=esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").split("\n");let h="",ul=false;

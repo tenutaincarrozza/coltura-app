@@ -21,6 +21,7 @@ Su iPad: apri il sito in Safari → Condividi → **Aggiungi alla schermata Home
 | `index.html` | Pagina e stile |
 | `contenuti-infettive.js` | Capitoli di Malattie infettive |
 | `contenuti-dermatologia.js` | Capitoli di Dermatologia |
+| `contenuti-agraria.js` | Agraria: 14 capitoli per diventare Imprenditore Agricolo Professionale (IAP), dal materiale Eurotrainer aggiornato a novembre 2026 |
 | `app.js` | Logica dell’app |
 | `elevenlabs-client.js` | SDK ElevenLabs (incluso nel repo, nessun CDN) |
 
