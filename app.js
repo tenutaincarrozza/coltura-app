@@ -18,7 +18,40 @@ const AGENT_ID="agent_7301m6knqh21esvrjhzb31hbt1yp";
 const EL_SDK="./elevenlabs-client.js";
 const SB_URL="https://bctheezoormqthmjklgl.supabase.co",SB_KEY="sb_publishable_GhsWgxqGzKIOD8RQ1DGNcg_COmMvel_";
 const SB=window.supabase?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:"coltura-auth"}}):null;
-const CL={user:null,profile:null,ready:!SB,mode:"login",err:"",info:"",busy:false,syncT:null,recovery:false,admin:null,adminSel:null,pickSubj:null};
+const CL={user:null,profile:null,ready:!SB,mode:"login",err:"",info:"",busy:false,syncT:null,recovery:false,admin:null,adminSel:null,pickSubj:null,wallet:null};
+
+/* ---------- energia (gratis, ogni giorno) e crediti (orali e ricariche): saldo su Supabase ---------- */
+const PAID_TABS={quiz:1,eserc:1,aperte:1};
+function walletPill(){const w=CL.wallet;if(!w)return "";return '⚡ '+(w.pass_active?"∞":w.energy)+'<span class="hide-s">&nbsp;·&nbsp;💎 '+w.credits+'</span>'}
+function walletPaint(){document.querySelectorAll('.pill[data-a="wallet"]').forEach(b=>b.innerHTML=walletPill())}
+async function walletLoad(){if(!SB||!CL.user)return;try{const{data,error}=await SB.rpc("wallet_get");if(error){console.warn("wallet",error.message);return}
+  const first=!CL.wallet;if(data&&data.wallet)CL.wallet=data.wallet;if(first&&V.view!=="orale")render();else walletPaint()}catch(e){console.warn("wallet",e)}}
+/* scala l’energia di una lezione e poi esegue then(); se è finita mostra il pannello “energia finita”.
+   Senza account o senza rete non blocca lo studio. */
+function energyGate(what,then){const w=CL.wallet;V.noEnergy=false;
+  if(!SB||!CL.user||!w||w.pass_active)return then();
+  SB.rpc("energy_spend",{p_what:what}).then(({data,error})=>{
+    if(error||!data){console.warn("energia",error&&error.message);return then()}
+    if(data.wallet){CL.wallet=data.wallet;walletPaint()}
+    if(data.ok)return then();
+    V.noEnergy=true;render()},()=>then())}
+function energyOutHTML(){const w=CL.wallet||{};const can=(w.credits||0)>=(w.refill_cost_credits||3);
+  return '<section class="panel" style="text-align:center"><p class="big">🪫</p><h3>Energia finita per oggi</h3><p class="muted" style="margin:0 0 6px">Ogni quiz, esercizio o blocco di domande aperte usa '+(w.lesson_cost||5)+' ⚡. A mezzanotte l’energia torna piena.</p><p class="muted" style="margin:0">Intanto le schede da studiare, le flashcard e il ripasso degli errori restano gratis.</p><div class="next" style="justify-content:center;flex-wrap:wrap"><button class="btn" data-a="errors">Ripassa gli errori</button>'+(can?'<button class="btn primary" data-a="refill">Ricarica subito ('+w.refill_cost_credits+' 💎)</button>':'<button class="btn primary" data-a="wallet">Energia e crediti</button>')+'</div></section>'}
+function walletView(){const w=CL.wallet;
+  let h=topbar('<button class="back" data-a="home">‹ Home</button>');
+  h+='<main class="wrap"><div class="narrow"><div class="chead"><div><div class="n">Il tuo saldo</div><h2>Energia e crediti</h2><div class="s">L’energia ti fa studiare ogni giorno gratis. I crediti servono per le interrogazioni col professore e per ricaricare subito l’energia.</div></div></div>';
+  if(!w)return h+'<section class="panel"><p class="muted" style="margin:0">Carico il saldo…</p></section></div></main>';
+  const full=w.energy>=w.energy_max,can=w.credits>=w.refill_cost_credits;
+  h+='<section class="panel"><h3>⚡ Energia</h3>'+(w.tester?'<p style="margin:0;font-weight:700">Illimitata: account tester di Coltura 🧪</p><p class="muted" style="margin:4px 0 0">Anche le interrogazioni col professore sono gratis.</p>':w.pass_active?'<p style="margin:0;font-weight:700">Illimitata con il Pass esame</p><p class="muted" style="margin:4px 0 0">Valido fino al '+new Date(w.pass_until).toLocaleDateString("it-IT",{day:"numeric",month:"long"})+'.</p>':'<p style="margin:0;font-size:1.6rem;font-weight:800">'+w.energy+' <span class="muted" style="font-size:1rem;font-weight:600">di '+w.energy_max+'</span></p><div class="bar"><i style="width:'+Math.min(100,Math.round(w.energy/w.energy_max*100))+'%"></i></div><p class="muted" style="margin:0">Torna piena ogni giorno a mezzanotte. Ogni quiz, esercizio o blocco di domande aperte usa '+w.lesson_cost+' ⚡; schede, flashcard e ripasso errori sono gratis. Quando raggiungi l’obiettivo del giorno ricevi +'+w.goal_bonus_energy+' ⚡.</p><div class="next" style="justify-content:flex-start"><button class="btn primary" data-a="refill" '+(full||!can?"disabled":"")+'>Ricarica subito ('+w.refill_cost_credits+' 💎)</button></div>'+(full?'<p class="muted" style="margin:8px 0 0">L’energia è già piena.</p>':!can?'<p class="muted" style="margin:8px 0 0">Servono '+w.refill_cost_credits+' 💎 per ricaricare.</p>':''))+'</section>';
+  h+='<section class="panel"><h3>💎 Crediti</h3><p style="margin:0;font-size:1.6rem;font-weight:800">'+w.credits+'</p><p class="muted" style="margin:6px 0 0">Un’interrogazione col professore costa '+w.oral_cost_credits+' 💎.'+(w.free_orals_left>0?' Hai ancora <b>'+w.free_orals_left+(w.free_orals_left===1?" interrogazione gratis":" interrogazioni gratis")+'</b> da provare.':'')+'</p></section>';
+  h+='<section class="panel"><h3>Acquista crediti</h3><p class="muted" style="margin:0">I pacchetti di crediti e il Pass esame arrivano a breve.</p></section>';
+  return h+'</div></main>'}
+function energyRefill(){if(!SB||!CL.user)return;SB.rpc("energy_refill").then(({data,error})=>{
+  if(error||!data){toast("Ricarica non riuscita, riprova");return}
+  if(data.wallet)CL.wallet=data.wallet;
+  if(!data.ok){if(data.error==="crediti_insufficienti"){toast("Servono più crediti");go("wallet")}else{toast("L’energia è già piena");render()}return}
+  toast("Energia ricaricata ⚡");
+  if(V.view==="chapter"&&V.noEnergy){openTab(V.tab);render()}else if(V.view==="run"&&V.noEnergy)act("mix");else render()})}
 
 /* ---------- storage ---------- */
 function base(){return{name:"",xp:0,done:{},err:{},studied:{},stats:{},days:{},goalDays:{},frozen:{},streak:0,best:0,lastGoal:null,freezes:0,goal:60,exam:{},today:{},planStart:{},badges:{},recovered:0,lastSubj:"mi",orali:[]}}
@@ -101,7 +134,8 @@ function goalReached(){
   queue.push(overlayHTML("🔥",S.streak+(S.streak===1?" giorno":" giorni")+" di fila","Obiettivo di oggi raggiunto, "+nm()+"!</p><p class=\"chest\">🎁 Forziere del giorno: <b>+"+chest+" XP</b></p>"+extra+"<p>"));
   S.xp+=chest;
   MILES.forEach(([n,name,ic,rw])=>{if(S.streak>=n&&!S.badges["s"+n]){S.badges["s"+n]=t;S.xp+=rw;queue.push(overlayHTML(ic,"Traguardo: "+esc(name),n+" giorni di fila. Premio: +"+rw+" XP."))}});
-  checkBadges()}
+  checkBadges();
+  if(SB&&CL.user)SB.rpc("energy_goal_bonus").then(({data})=>{if(data&&data.ok&&data.wallet){CL.wallet=data.wallet;walletPaint();toast("+"+data.wallet.goal_bonus_energy+" ⚡ per l’obiettivo di oggi")}},()=>{})}
 const BADGES=[
   ["first","Prima piastra","🧪","Completa il primo capitolo",()=>Object.keys(CH).some(complete)],
   ["orale1","Prima interrogazione","🎓","Fai un’interrogazione col professore",()=>(S.orali||[]).length>=1],
@@ -173,7 +207,7 @@ function plate(ck,cls){const m=mastery(ck);return '<svg viewBox="0 0 100 100" cl
 function topbar(left){
   const e=errKeys().length;
   const hub=mySubj().length>1&&V.view!=="hub"?'<button class="pill hubbtn" data-a="hub" aria-label="Le tue materie">📚<span class="hide-s">&nbsp;Materie</span></button>':'';
-  return '<header class="top"><div class="wrap">'+left+'<span class="spacer"></span>'+hub+'<button class="pill" data-a="rewards" title="Serie di giorni con obiettivo raggiunto">🔥 '+S.streak+'</button><span class="pill hide-s">'+S.xp+' XP</span><button class="pill'+(e?" err":"")+'" data-a="errors">'+e+'<span class="hide-s">&nbsp;da rivedere</span></button><button class="pill" data-a="settings" aria-label="Impostazioni">⚙︎</button></div></header>'}
+  return '<header class="top"><div class="wrap">'+left+'<span class="spacer"></span>'+hub+(CL.wallet?'<button class="pill" data-a="wallet" title="Energia e crediti">'+walletPill()+'</button>':'')+'<button class="pill" data-a="rewards" title="Serie di giorni con obiettivo raggiunto">🔥 '+S.streak+'</button><span class="pill hide-s">'+S.xp+' XP</span><button class="pill'+(e?" err":"")+'" data-a="errors">'+e+'<span class="hide-s">&nbsp;da rivedere</span></button><button class="pill" data-a="settings" aria-label="Impostazioni">⚙︎</button></div></header>'}
 function segSubj(){const l=mySubj();if(l.length<2)return '';return '<div class="seg segw" role="group" aria-label="Materia">'+l.map(k=>'<button aria-pressed="'+(V.subj===k)+'" data-a="subj" data-s="'+k+'">'+esc(SUBJ[k].short)+'</button>').join("")+'</div>'}
 
 /* ---------- hub: tutte le materie ---------- */
@@ -315,7 +349,7 @@ function prepItem(){const r=V.run;const it=r.items[r.i];r.state={};if(!it)return
 function tabRun(c,tab){if(tab==="flash")return items(c.key,"f");if(tab==="quiz")return shuffle(items(c.key,"q")).slice(0,QUIZ_N);if(tab==="eserc")return items(c.key,"g").concat(items(c.key,"m"));if(tab==="aperte")return items(c.key,"o");return[]}
 function nextBtn(){const r=V.run;return '<div class="next"><button class="btn primary" data-a="next">'+(r.i+1<r.items.length?"Avanti":"Vedi il risultato")+'</button></div>'}
 function runnerView(){
-  const r=V.run;if(!r)return "";if(r.i>=r.items.length)return runEnd();
+  const r=V.run;if(!r)return V.noEnergy?energyOutHTML():'<p class="muted" style="text-align:center;padding:30px 0">Preparo la lezione…</p>';if(r.i>=r.items.length)return runEnd();
   const it=r.items[r.i];const st=r.state;const c=CH[it.ch];
   let h='<div class="qcard"><div class="qmeta"><span>'+esc(r.title)+(V.view==="run"?", "+esc(SUBJ[c.subj].short)+" cap. "+c.id:"")+'</span><span>'+(r.i+1)+' / '+r.items.length+(r.combo>=3?' <span class="combo">Combo ×'+r.combo+'</span>':'')+'</span></div>';
   h+='<div class="dots">'+r.items.map((_,k)=>'<i class="'+(k<r.i?(r.res[k]==="ok"?"ok":"ko"):k===r.i?"cur":"")+'"></i>').join("")+'</div>';
@@ -380,6 +414,7 @@ function oraleView(){
       '<p class="muted" style="margin:16px 0 6px">Quando ti corregge</p><div class="seg"><button data-a="orcorr" data-x="alla fine" aria-pressed="'+(OR.corr==="alla fine")+'">Alla fine, come all’esame</button><button data-a="orcorr" data-x="subito" aria-pressed="'+(OR.corr==="subito")+'">Subito, dopo ogni risposta</button></div>'+
       '<p class="muted" style="margin:16px 0 0;font-size:.92rem">Se non sai una risposta dillo pure (“non lo so”, “non ricordo”): ti darà un indizio e poi la risposta. Durata massima 20 minuti. Serve il permesso al microfono.</p></section>';
     if(OR.err)h+='<p class="status ko" style="margin:0 0 12px">'+esc(OR.err)+'</p>';
+    const w=CL.wallet;if(w)h+='<p class="muted" style="text-align:right;margin:0">'+(w.tester?'Gratis: account tester 🧪':w.free_orals_left>0?'Questa interrogazione è gratis: usi la tua prova.':'Costa '+w.oral_cost_credits+' 💎 · ne hai '+w.credits+(w.credits<w.oral_cost_credits?' · <button class="linkbtn" data-a="wallet">ottieni crediti</button>':''))+'</p>';
     h+='<div class="next" style="margin-bottom:22px"><button class="btn primary" data-a="orstart" '+(keys.length?"":"disabled")+'>🎙️ Inizia l’interrogazione</button></div>'+orHistory();
   }else if(OR.status==="result"){
     const o=OR.result;
@@ -402,9 +437,18 @@ async function oraleStart(){
   const ambito=orAmbito(keys);
   try{
     await navigator.mediaDevices.getUserMedia({audio:true}).then(st=>st.getTracks().forEach(t=>t.stop()));
+    let auth={agentId:AGENT_ID};OR.sessionId=null;
+    if(SB&&CL.user){
+      const res=await SB.functions.invoke("orale-start",{body:{subj:OR.subj,ambito}});let d=res.data;
+      if(res.error){try{d=await res.error.context.json()}catch(e){d=null}}
+      if(d&&d.wallet){CL.wallet=d.wallet;walletPaint()}
+      if(!d||!d.ok||!d.conversation_token){const w=CL.wallet||{};OR.status="setup";
+        OR.err=d&&d.error==="crediti_insufficienti"?"Per un’interrogazione servono "+(w.oral_cost_credits||10)+" 💎 e ne hai "+(w.credits||0)+". Puoi ottenerne altri da “Energia e crediti”.":d&&d.error==="voce_non_disponibile"?"Il professore non è disponibile in questo momento. Non ti ho scalato nulla: riprova tra poco.":"Non riesco ad avviare l’interrogazione. Controlla la connessione e riprova.";
+        render();return}
+      auth={conversationToken:d.conversation_token};OR.sessionId=d.session_id}
     const {Conversation}=await import(EL_SDK);
-    OR.conv=await Conversation.startSession({
-      agentId:AGENT_ID,connectionType:"webrtc",
+    OR.conv=await Conversation.startSession(Object.assign(auth,{
+      connectionType:"webrtc",
       dynamicVariables:{nome:S.name||"studentessa",materia:SUBJ[OR.subj].name,ambito,correzioni:OR.corr,num_domande:String(OR.num),materiale:orMateriale(keys)},
       clientTools:{registra_voto:(p)=>{oraleVoto(p,ambito);return "Voto registrato nell'app."}},
       onConnect:()=>{OR.status="live";OR.started=Date.now();clearInterval(OR.timer);OR.timer=setInterval(orTick,1000);orRefresh()},
@@ -415,7 +459,7 @@ async function oraleStart(){
         const why=((d&&(d.message||d.closeReason))||"")+" "+(OR.lastErr||"");
         if(!OR.result&&!OR.log.some(m=>m.r==="user")&&!OR.log.length){OR.status="setup";OR.err=/quota|credit/i.test(why)?"Il professore non è disponibile: sono finiti i crediti ElevenLabs. Riprova quando si rinnovano o dopo aver cambiato piano.":"Il professore non ha risposto. Riprova tra qualche minuto.";orRefresh();return}
         OR.status="result";orRefresh()}
-    });
+    }));
   }catch(e){
     console.warn(e);OR.conv=null;OR.status="setup";
     OR.err=(e&&e.name==="NotAllowedError")?"Serve il permesso al microfono: consentilo nelle impostazioni del browser e riprova.":"Non riesco a collegarmi al professore. Controlla la connessione e riprova tra poco.";
@@ -424,7 +468,7 @@ function oraleVoto(p,ambito){
   const voto=Math.max(0,Math.min(30,Math.round(+p.voto||0)));
   const o={data:today(),ambito,voto,lode:!!p.lode&&voto===30,giudizio:String(p.giudizio||""),punti_forti:String(p.punti_forti||""),da_ripassare:String(p.da_ripassare||""),domande:OR.num};
   o.xp=voto>=18?20+(voto-18)*5+(o.lode?40:0):10;
-  S.orali=(S.orali||[]).concat([o]);OR.result=o;save();cloudLog("oral_exams",{subj:OR.subj,ambito,voto,lode:o.lode,giudizio:o.giudizio,punti_forti:o.punti_forti,da_ripassare:o.da_ripassare,duration_s:OR.started?Math.round((Date.now()-OR.started)/1000):null});addXP(o.xp);checkBadges();toast("Voto registrato: "+votoTxt(o))}
+  S.orali=(S.orali||[]).concat([o]);OR.result=o;save();cloudLog("oral_exams",{subj:OR.subj,ambito,voto,lode:o.lode,giudizio:o.giudizio,punti_forti:o.punti_forti,da_ripassare:o.da_ripassare,duration_s:OR.started?Math.round((Date.now()-OR.started)/1000):null,session_id:OR.sessionId||null});addXP(o.xp);checkBadges();toast("Voto registrato: "+votoTxt(o))}
 function oraleStop(silent){clearInterval(OR.timer);const c=OR.conv;OR.conv=null;if(c){try{c.endSession()}catch(e){}}if(silent){OR.status="setup";return}OR.status="result";render()}
 
 /* ---------- account: login, scelta materie, dashboard admin ---------- */
@@ -464,7 +508,7 @@ async function afterLogin(user){
   if(!mySubj().includes(V.subj))V.subj=mySubj()[0];
   CL.pickSubj=null;CL.ready=true;CL.err="";CL.info="";
   if(V.view==="home"&&!V.restored&&mySubj().length>1)V.view="hub";
-  save();cloudPush(true);checkStreak();render()}
+  save();cloudPush(true);checkStreak();render();walletLoad()}
 function authErr(e){const m=(e&&e.message)||"";
   if(/invalid login/i.test(m))return "Email o password non corretti.";
   if(/not confirmed/i.test(m))return "Devi prima confermare l’email: apri il link che ti abbiamo mandato.";
@@ -538,7 +582,7 @@ function adminDetail(r){
   return h}
 async function boot(){
   if(!SB){if(mySubj().length>1)V.view="hub";checkStreak();render();return}
-  SB.auth.onAuthStateChange((ev)=>{if(ev==="PASSWORD_RECOVERY"){CL.recovery=true;CL.ready=true;render()}if(ev==="SIGNED_OUT"){CL.user=null;CL.profile=null;CL.admin=null;render()}});
+  SB.auth.onAuthStateChange((ev)=>{if(ev==="PASSWORD_RECOVERY"){CL.recovery=true;CL.ready=true;render()}if(ev==="SIGNED_OUT"){CL.user=null;CL.profile=null;CL.admin=null;CL.wallet=null;render()}});
   const lp=new URLSearchParams((location.hash||"").replace(/^#/,"")+"&"+(location.search||"").replace(/^\?/,""));
   const lpType=lp.get("type"),lpErr=lp.get("error_description")||lp.get("error");
   let session=null;try{session=(await SB.auth.getSession()).data.session}catch(e){}
@@ -547,18 +591,20 @@ async function boot(){
   if(session&&!CL.recovery){try{await afterLogin(session.user);if(lpType==="signup"||lpType==="email")toast("Email confermata, benvenuta!");return}catch(e){console.warn(e)}}
   if(lpType==="signup"&&!lpErr){CL.mode="login";CL.info="Email confermata! Ora accedi con email e password."}
   CL.ready=true;render()}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")cloudPush(true)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")cloudPush(true);else walletLoad()});
 
 /* ---------- render & events ---------- */
 function render(){
   let f;
   if(SB&&!CL.ready)f=loadingView;else if(SB&&(!CL.user||CL.recovery))f=authView;else if(SB&&!((CL.profile&&CL.profile.subjects)||[]).length){if(!CL.pickSubj)CL.pickSubj=[];f=onboardView}
-  else f={home,chapter:chapterView,errors:errorsView,run:runScreen,plan:planView,rewards:rewardsView,settings:settingsView,orale:oraleView,admin:adminView,hub:hubView}[V.view]||home;
+  else f={home,chapter:chapterView,errors:errorsView,run:runScreen,plan:planView,rewards:rewardsView,settings:settingsView,orale:oraleView,admin:adminView,hub:hubView,wallet:walletView}[V.view]||home;
   $app.innerHTML=f();
   const gi=document.getElementById("gapin");if(gi){gi.focus({preventScroll:true});gi.addEventListener("keydown",e=>{if(e.key==="Enter")act("gapcheck")})}
   flush()}
 function go(view){if(V.view==="orale"&&view!=="orale")oraleStop(true);V.view=view;V.run=null;render();window.scrollTo(0,0)}
-function openTab(t){V.tab=t;if(t!=="studia"&&t!=="recap")newRun(tabRun(CH[V.ch],t),TABTITLE[t]);else V.run=null}
+function openTab(t){V.tab=t;V.noEnergy=false;if(t==="studia"||t==="recap"){V.run=null;return}
+  const list=tabRun(CH[V.ch],t);if(!PAID_TABS[t]||!list.length){newRun(list,TABTITLE[t]);return}
+  V.run=null;const ch=V.ch;energyGate(ch+":"+t,()=>{if(V.view!=="chapter"||V.ch!==ch||V.tab!==t)return;newRun(list,TABTITLE[t]);render()})}
 function bkCode(){return "COLTURA1:"+btoa(unescape(encodeURIComponent(JSON.stringify(S))))}
 function bkRestore(txt){
   let o;try{txt=String(txt).trim();const i=txt.indexOf("COLTURA1:");if(i<0)throw 0;o=JSON.parse(decodeURIComponent(escape(atob(txt.slice(i+9).replace(/\s/g,"")))));if(!o||typeof o.xp!=="number"||typeof o.done!=="object")throw 0}
@@ -595,7 +641,7 @@ function act(a,el){
     case "next":r.i++;prepItem();render();{const q=document.querySelector(".qcard");if(q&&q.getBoundingClientRect().top<0)q.scrollIntoView({block:"start"})}break;
     case "retrywrong":{const w=r.items.filter((_,k)=>r.res[k]!=="ok");const b=r.back;newRun(w,r.title+" (da rifare)",b);render();break}
     case "restart":openTab(V.tab);render();break;
-    case "mix":{V.view="run";newRun(shuffle(ALL.filter(x=>x.type==="q"&&CH[x.ch].subj===V.subj)).slice(0,10),"Sfida mista");render();window.scrollTo(0,0);break}
+    case "mix":{const l=shuffle(ALL.filter(x=>x.type==="q"&&CH[x.ch].subj===V.subj)).slice(0,10);V.view="run";V.run=null;render();window.scrollTo(0,0);energyGate(V.subj+":mix",()=>{if(V.view!=="run"||V.run)return;newRun(l,"Sfida mista");render()});break}
     case "reviewsubj":{const sk=(el&&el.dataset.s)||V.subj;V.view="run";newRun(shuffle(errKeys(sk).map(k=>IDX[k])),"Ripasso errori","errors");render();window.scrollTo(0,0);break}
     case "reviewch":{const l=errKeys().filter(k=>IDX[k].ch===V.ch).map(k=>IDX[k]);V.view="run";newRun(shuffle(l),"Ripasso errori","chapter");render();window.scrollTo(0,0);break}
     case "backrun":{const b=V.run.back;V.run=null;if(b==="chapter"){V.view="chapter";openTab("recap")}else V.view=b;render();break}
@@ -611,6 +657,8 @@ function act(a,el){
     case "bkdown":{const b=new Blob([bkCode()],{type:"text/plain"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download="coltura-backup-"+today()+".txt";document.body.appendChild(l);l.click();l.remove();S.lastBackup=today();save();toast("File di backup creato");break}
     case "bkimport":bkRestore((document.getElementById("bkin")||{}).value||"");break;
     case "orale":OR.status="setup";OR.err="";go("orale");break;
+    case "wallet":go("wallet");walletLoad();break;
+    case "refill":energyRefill();break;
     case "orch":{const k=el.dataset.ch;const s=orSel();if(s[k])delete s[k];else s[k]=1;orRefresh();break}
     case "orsubj":OR.subj=el.dataset.s;orRefresh();break;
     case "orall":{const s=orSel();SUBJ[el.dataset.s].ch.forEach(c=>s[c.key]=1);orRefresh();break}
