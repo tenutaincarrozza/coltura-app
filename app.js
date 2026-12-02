@@ -8,6 +8,11 @@ const TYPE={q:"Risposta multipla",g:"Completa la frase",o:"Domanda aperta",f:"Fl
 const GOALS=[[30,"Leggero","10-15 minuti"],[60,"Regolare","20-30 minuti"],[100,"Serio","40 minuti"],[160,"Intenso","oltre un’ora"]];
 const MILES=[[3,"Incubazione","🧫",30],[7,"Colonia stabile","🔬",70],[14,"Ceppo resistente","🧬",150],[30,"Coltura madre","🏆",300],[60,"Biobanca","💎",500],[100,"Premio Nobel","🥇",1000]];
 const SUBJECTS=Object.keys(SUBJ);
+/* stream: raggruppa le materie per percorso di studio (Medicina, Agraria) */
+const STREAMS=[["med","Medicina","🩺"],["agr","Agraria","🌾"]];
+function streamOf(k){return SUBJ[k].stream||"med"}
+function byStream(list){return STREAMS.map(st=>[st,list.filter(k=>streamOf(k)===st[0])]).filter(x=>x[1].length)}
+function streamHead(st,list,sel,pick){const all=list.every(k=>sel.includes(k));return '<div class="streamh"><span><span aria-hidden="true">'+st[2]+'</span> '+esc(st[1])+' <em>'+list.length+(list.length===1?" materia":" materie")+'</em></span>'+(pick?'<button class="linkbtn" data-a="pkstream" data-st="'+st[0]+'">'+(all?"Togli tutto":"Scegli tutto "+esc(st[1]))+'</button>':'')+'</div>'}
 const $app=document.getElementById("app");
 const AGENT_ID="agent_7301m6knqh21esvrjhzb31hbt1yp";
 const EL_SDK="./elevenlabs-client.js";
@@ -178,9 +183,11 @@ function hubView(){
   let h=topbar('<span class="brand">Coltura</span>');
   h+='<main class="wrap"><section class="hero"><div><p class="hello">'+greet()+' 👋</p><h1>Le tue<br>materie</h1><p>Scegli cosa studiare oggi. Puoi tornare qui in qualsiasi momento dal pulsante 📚 in alto.</p></div>';
   h+='<div class="level"><div class="sub">Livello '+(L.i+1)+' di '+LEVELS.length+'</div><div class="name">'+esc(L.name)+'</div><div class="bar"><i style="width:'+L.pct.toFixed(0)+'%"></i></div><div class="sub">🔥 '+S.streak+' '+(S.streak===1?"giorno":"giorni")+' di fila · '+S.xp+' XP</div></div></section>';
-  h+='<div class="subjgrid">'+mySubj().map(k=>{const s=SUBJ[k],x=subjStats(k);
+  const subjCard=k=>{const s=SUBJ[k],x=subjStats(k);
     const ex=x.pl?(x.pl.past?'<span class="status mid">Esame: data passata</span>':'<span class="status '+(x.pl.D<=7?"ko":"ok")+'">Esame tra '+x.pl.D+(x.pl.D===1?" giorno":" giorni")+'</span>'):'<span class="muted" style="font-size:.88rem">Data d’esame non impostata</span>';
-    return '<button class="subjcard'+(k===V.subj?" last":"")+'" data-a="subj" data-s="'+k+'"><span class="sic" aria-hidden="true">'+(s.badge?s.badge[1]:"📘")+'</span><span class="sname">'+esc(s.name)+'</span><span class="smeta">'+x.done+' di '+x.n+' capitoli padroneggiati'+(x.err?' · '+x.err+' errori da rivedere':'')+'</span><span class="bar"><i style="width:'+Math.round(x.m*100)+'%"></i></span><span class="sfoot">'+ex+'<span class="go">Apri ›</span></span></button>'}).join("")+'</div>';
+    return '<button class="subjcard'+(k===V.subj?" last":"")+'" data-a="subj" data-s="'+k+'"><span class="sic" aria-hidden="true">'+(s.badge?s.badge[1]:"📘")+'</span><span class="sname">'+esc(s.name)+'</span><span class="smeta">'+x.done+' di '+x.n+' capitoli padroneggiati'+(x.err?' · '+x.err+' errori da rivedere':'')+'</span><span class="bar"><i style="width:'+Math.round(x.m*100)+'%"></i></span><span class="sfoot">'+ex+'<span class="go">Apri ›</span></span></button>'};
+  const grp=byStream(mySubj());
+  h+=grp.length>1?grp.map(([st,l])=>streamHead(st,l,[],false)+'<div class="subjgrid">'+l.map(subjCard).join("")+'</div>').join(""):'<div class="subjgrid">'+mySubj().map(subjCard).join("")+'</div>';
   h+='<p class="muted" style="margin-top:24px;font-size:.9rem">Vuoi aggiungere o togliere una materia? <button class="linkbtn" data-a="settings">Vai alle impostazioni</button></p></main>';
   return h}
 
@@ -248,7 +255,7 @@ function settingsView(){
   const sg=suggestedGoal(V.subj);
   let h=topbar('<button class="back" data-a="home">‹ Home</button>');
   h+='<main class="wrap"><div class="narrow"><div class="chead"><div><h2>Impostazioni</h2></div></div>';
-  if(CL.user){const sel=CL.pickSubj||mySubj();h+='<section class="panel"><h3>Il tuo account</h3><p class="muted" style="margin:0 0 12px">'+esc(CL.user.email)+'</p><p style="margin:0 0 8px;font-weight:600">Cosa stai studiando</p><div style="display:flex;flex-wrap:wrap;gap:6px">'+SUBJECTS.map(k=>'<button class="chip'+(sel.includes(k)?" y":"")+'" data-a="pksubj" data-s="'+k+'" aria-pressed="'+sel.includes(k)+'">'+(sel.includes(k)?"✓ ":"")+esc(SUBJ[k].name)+'</button>').join("")+'</div><div class="next" style="justify-content:flex-start"><button class="btn primary" data-a="savesubj">Salva le materie</button>'+(CL.profile&&CL.profile.is_admin?'<button class="btn gram" data-a="admin">📊 Dashboard studenti</button>':'')+'<button class="btn" data-a="logout">Esci</button></div></section>'}
+  if(CL.user){const sel=CL.pickSubj||mySubj();h+='<section class="panel"><h3>Il tuo account</h3><p class="muted" style="margin:0 0 12px">'+esc(CL.user.email)+'</p><p style="margin:0 0 8px;font-weight:600">Cosa stai studiando</p>'+byStream(SUBJECTS).map(([st,l])=>streamHead(st,l,sel,true)+'<div style="display:flex;flex-wrap:wrap;gap:6px">'+l.map(k=>'<button class="chip'+(sel.includes(k)?" y":"")+'" data-a="pksubj" data-s="'+k+'" aria-pressed="'+sel.includes(k)+'">'+(sel.includes(k)?"✓ ":"")+esc(SUBJ[k].name)+'</button>').join("")+'</div>').join("")+'<div class="next" style="justify-content:flex-start"><button class="btn primary" data-a="savesubj">Salva le materie</button>'+(CL.profile&&CL.profile.is_admin?'<button class="btn gram" data-a="admin">📊 Dashboard studenti</button>':'')+'<button class="btn" data-a="logout">Esci</button></div></section>'}
   h+='<section class="panel"><h3>Il tuo nome</h3><div class="datebox"><input id="nm" value="'+nm()+'" aria-label="Nome" style="flex:1"><button class="btn primary" data-a="setname">Salva</button></div></section>';
   h+='<section class="panel"><h3>Obiettivo giornaliero</h3><p class="muted" style="margin:0">'+(sg?"Per arrivare pronta all’esame di "+esc(SUBJ[V.subj].name)+" ti consiglio circa "+sg+" XP al giorno.":"Imposta la data dell’esame per ricevere un obiettivo consigliato.")+'</p><div class="goals">'+GOALS.map(([x,n,t])=>'<button aria-pressed="'+(S.goal===x)+'" data-a="goal" data-x="'+x+'"><b>'+n+'</b><span>'+x+' XP, '+t+'</span></button>').join("")+(sg&&!GOALS.some(g=>g[0]===sg)?'<button aria-pressed="'+(S.goal===sg)+'" data-a="goal" data-x="'+sg+'"><b>Consigliato</b><span>'+sg+' XP</span></button>':"")+'</div></section>';
   h+='<section class="panel"><h3>Date degli esami</h3>'+mySubj().map(k=>'<p style="margin:6px 0">'+esc(SUBJ[k].name)+': <b>'+(S.exam[k]?nice(S.exam[k]):"non impostata")+'</b></p>').join("")+'</section>';
@@ -439,9 +446,11 @@ function authView(){
   return authShell(h)}
 function onboardView(){
   const sel=CL.pickSubj||[];
-  let h='<section class="panel"><h3>Ciao'+(S.name?" "+nm():"")+'! Cosa stai studiando?</h3><p class="muted" style="margin:0 0 14px">Scegli le materie: vedrai solo quelle. Puoi cambiarle quando vuoi dalle impostazioni.</p><div class="subjpick">';
-  SUBJECTS.forEach(k=>{const on=sel.includes(k);h+='<button class="sp'+(on?" on":"")+'" data-a="pksubj" data-s="'+k+'" aria-pressed="'+on+'"><b>'+esc(SUBJ[k].name)+'</b><span>'+SUBJ[k].ch.length+' capitoli</span><i>'+(on?"✓":"")+'</i></button>'});
-  h+='</div><div class="next"><button class="btn primary" data-a="savesubj" '+(sel.length?"":"disabled")+'>Inizia a studiare</button></div></section>';
+  let h='<section class="panel"><h3>Ciao'+(S.name?" "+nm():"")+'! Cosa stai studiando?</h3><p class="muted" style="margin:0 0 14px">Scegli il tuo percorso e le materie: vedrai solo quelle. Puoi cambiarle quando vuoi dalle impostazioni.</p>';
+  byStream(SUBJECTS).forEach(([st,l])=>{h+=streamHead(st,l,sel,true)+'<div class="subjpick">';
+    l.forEach(k=>{const on=sel.includes(k);h+='<button class="sp'+(on?" on":"")+'" data-a="pksubj" data-s="'+k+'" aria-pressed="'+on+'"><b>'+esc(SUBJ[k].name)+'</b><span>'+SUBJ[k].ch.length+' capitoli</span><i>'+(on?"✓":"")+'</i></button>'});
+    h+='</div>'});
+  h+='<div class="next"><button class="btn primary" data-a="savesubj" '+(sel.length?"":"disabled")+'>Inizia a studiare</button></div></section>';
   return authShell(h)}
 async function afterLogin(user){
   CL.user=user;
@@ -616,6 +625,7 @@ function act(a,el){
     case "ausignup":auDo("signup");break;
     case "auforgot":auDo("forgot");break;
     case "aunewpw":{const pw=(document.getElementById("au_pw")||{}).value||"";if(pw.length<6){CL.err="Almeno 6 caratteri.";render();return}CL.busy=true;render();SB.auth.updateUser({password:pw}).then(async({data,error})=>{CL.busy=false;if(error){CL.err=authErr(error);render();return}CL.recovery=false;toast("Password aggiornata");await afterLogin(data.user)});break}
+    case "pkstream":{const l=SUBJECTS.filter(k=>streamOf(k)===el.dataset.st);const cur=(CL.pickSubj||mySubj()).slice();const all=l.every(k=>cur.includes(k));CL.pickSubj=all?cur.filter(k=>!l.includes(k)):cur.concat(l.filter(k=>!cur.includes(k)));render();break}
     case "pksubj":{const k=el.dataset.s;const l=(CL.pickSubj||mySubj()).slice();const i=l.indexOf(k);if(i>=0)l.splice(i,1);else l.push(k);CL.pickSubj=l;render();break}
     case "savesubj":saveSubjects();break;
     case "logout":if(confirm("Uscire dall’account su questo dispositivo?")){cloudPush(true);setTimeout(()=>SB.auth.signOut(),300)}break;

@@ -1,6 +1,6 @@
 /* Coltura – modulo Agraria: diventare Imprenditore Agricolo Professionale (IAP).
    Dal materiale Eurotrainer (corso FAD e documenti LF, PI, QP, RF) aggiornato con le norme in vigore a novembre 2026. */
-SUBJ.ag={name:"Agraria – Imprenditore agricolo professionale",short:"Agraria",badge:["Imprenditrice agricola","🌾"],
+SUBJ.ag={name:"Agraria – Imprenditore agricolo professionale",short:"Agraria",stream:"agr",badge:["Imprenditrice agricola","🌾"],
 ctx:"Questa materia NON è di Medicina: è il corso per diventare Imprenditore Agricolo Professionale (IAP) in Sicilia, con legislazione agraria, fisco, IVA, previdenza INPS, PAC e sviluppo rurale, contabilità e gestione, qualità e sicurezza alimentare, filiera, ambiente, incendi boschivi, sicurezza sul lavoro ed energie rinnovabili. Comportati come docente o esperto di economia, diritto e gestione dell’impresa agricola; usa esempi pratici di aziende agricole siciliane (vigneti, oliveti, agrumi, agriturismo), non esempi clinici. Accetta conoscenze standard di diritto agrario e fiscale corrette anche se non presenti negli appunti.",
 ch:[]};CUR="ag";
 C({id:1,t:"L’imprenditore agricolo",sub:"Art. 2135 c.c., attività principali e connesse",
